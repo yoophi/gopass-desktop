@@ -18,4 +18,4 @@ cp -R "$GOPASS_HOMEDIR" "$fixture/contributor-config"
 GOPASS_HOMEDIR="$fixture/contributor-config" gopass config mounts.path "$fixture/contributor" >/dev/null
 printf 'remote fixture\n' | GOPASS_HOMEDIR="$fixture/contributor-config" gopass insert remote/sample
 git -C "$fixture/contributor" push -q origin HEAD
-cargo test -p gopass-cli --test local_store -- --ignored --test-threads=1
+cargo gc test -p gopass-cli --test local_store -- --ignored --test-threads=1

@@ -15,6 +15,8 @@ pnpm check   # TypeScript 검사, Vite 빌드, Rust 검사
 pnpm build   # 데스크톱 실행 파일 빌드
 ```
 
+Cargo 명령은 `cargo gc`로 실행해 더 이상 쓸 수 없는 빌드 산출물을 정리합니다(예: `cargo gc build`, `cargo gc test`, `cargo gc clippy`). cargo-gc는 `brew tap leostera/cargo-gc https://github.com/leostera/cargo-gc && brew install leostera/cargo-gc/cargo-gc` 또는 `cargo install cargo-gc --locked`로 설치합니다.
+
 ### 기능 검증
 
 `pnpm test:ui`는 항목 편집과 삭제, 검색창 갱신, 키보드 탐색, 한글 조합 이벤트, 비밀번호 점검과 릴리스 안내를 검사합니다. 처음 실행할 때는 `pnpm exec playwright install chromium`으로 테스트 브라우저를 설치합니다.
@@ -24,7 +26,7 @@ macOS에서 다음 명령으로 실제 gopass와의 연결을 확인할 수 있�
 ```sh
 scripts/test-local-store.sh
 pnpm --filter @gopass/chrome-extension build
-cargo build -p gopass-native-host
+cargo gc build -p gopass-native-host
 node scripts/test-extension.mjs
 ```
 
