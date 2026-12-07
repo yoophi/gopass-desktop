@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { LuChevronDown, LuChevronLeft, LuChevronRight, LuDatabase, LuHardDrive, LuKeyRound, LuList, LuPlus, LuSearch, LuSettings, LuShieldCheck, LuWrench } from "react-icons/lu";
+import { LuChevronDown, LuChevronLeft, LuChevronRight, LuDatabase, LuHardDrive, LuKeyRound, LuList, LuLock, LuPlus, LuSearch, LuSettings, LuShieldCheck, LuWrench } from "react-icons/lu";
 import { entryListOptions } from "@/entities/entry";
 import { EntryTree } from "@/features/browse-entries";
 import { EntryEditor } from "@/features/manage-entry";
@@ -80,6 +80,7 @@ export function App() {
           </h1>
           <button className={"flex items-center gap-1.5 " + primary} onClick={() => setEntry(null)}><LuPlus aria-hidden />새 항목</button>
           <button className={action} onClick={() => invoke("open_search").catch(e => setMenuError(String(e)))}><LuSearch aria-hidden />빠른 검색</button>
+          <button className={action} onClick={() => invoke("lock_now").catch(e => setMenuError(String(e)))}><LuLock aria-hidden />잠그기</button>
           <button className={action} aria-current={here("settings")} onClick={() => go("settings")}><LuSettings aria-hidden />설정</button>
         </header>
         {menuError && <p role="alert" className="mb-4 text-destructive">{menuError}</p>}

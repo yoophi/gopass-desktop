@@ -243,9 +243,80 @@ pub fn generate_password(options: PasswordOptions) -> io::Result<String> {
     Ok(line.strip_suffix(' ').unwrap_or(line).to_string())
 }
 
+fn status_locked(running: bool, status: &str) -> bool {
+    !running || status.contains("(locked)")
+}
+
+/// Whether the age agent holds no usable identities; `None` when the store does not use the agent.
+pub fn agent_locked() -> io::Result<Option<bool>> {
+    if run(&["config", "age.agent-enabled"], None)?.trim() != "true" {
+        return Ok(None);
+    }
+    let status = Command::new("gopass")
+        .args(["age", "agent", "status"])
+        .stdin(Stdio::null())
+        .output()?;
+    let mut text = status.stdout;
+    text.extend(status.stderr);
+    Ok(Some(status_locked(
+        status.status.success(),
+        &String::from_utf8_lossy(&text),
+    )))
+}
+
+pub fn lock_agent() -> io::Result<()> {
+    run(&["age", "agent", "lock"], None).map(drop)
+}
+
+pub fn unlock_agent(passphrase: &str) -> io::Result<()> {
+    // An empty value would make gopass fall back to its own pinentry prompt.
+    if passphrase.is_empty() {
+        return Err(io::Error::other("비밀번호를 입력하세요."));
+    }
+    let status = Command::new("gopass")
+        .args(["age", "agent", "unlock"])
+        .env("GOPASS_AGE_PASSWORD", passphrase)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if !status.success() {
+        return Err(io::Error::other(
+            "잠금을 해제하지 못했습니다. 비밀번호를 확인하세요.",
+        ));
+    }
+    Ok(())
+}
+
+/// Seconds until the agent locks itself; 0 means it never does.
+pub fn auto_lock() -> io::Result<u64> {
+    Ok(run(&["config", "age.agent-timeout"], None)?
+        .trim()
+        .parse()
+        .unwrap_or(0))
+}
+
+pub fn set_auto_lock(seconds: u64) -> io::Result<()> {
+    run(&["config", "age.agent-timeout", &seconds.to_string()], None).map(drop)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_tells_locked_from_unlocked() {
+        assert!(status_locked(false, "Age agent is not running"));
+        assert!(status_locked(true, "Age agent is running\n (locked)\n"));
+        assert!(!status_locked(
+            true,
+            "Age agent is running\n (auto-locks in 16m36s)\n"
+        ));
+        assert!(!status_locked(
+            true,
+            "Age agent is running\n (auto-lock disabled)\n"
+        ));
+    }
 
     #[test]
     fn pwgen_args_follow_the_options() {

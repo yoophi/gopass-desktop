@@ -17,6 +17,14 @@ test.beforeEach(async ({context}) => {
         case "entry_history": return Array.from({length:12},(_,i)=>["author","date","change "+i]);
         case "generate_password": return "gen-"+args.length+(args.symbols?"-sym":"")+(args.ambiguous?"":"-clear");
         case "score_entry": return args.path.endsWith("password") ? 17 : 100;
+        case "lock_state": return {locked:localStorage.getItem("fixture.locked")==="yes",biometrics:true};
+        case "unlock":
+          if (args.password!=="open sesame") throw "잠금을 해제하지 못했습니다. 비밀번호를 확인하세요.";
+          localStorage.setItem("fixture.remember",String(args.remember));localStorage.removeItem("fixture.locked");return;
+        case "lock_now": localStorage.setItem("fixture.locked","yes");window.dispatchEvent(new Event("gopass-lock"));return;
+        case "unlock_with_touch_id": localStorage.removeItem("fixture.locked");return;
+        case "auto_lock": return Number(localStorage.getItem("fixture.autoLock") ?? 3600);
+        case "set_auto_lock": localStorage.setItem("fixture.autoLock",String(args.seconds));return;
         case "desktop_settings": return {version:"0.1.0",autostart:false,shortcut:"CommandOrControl+Shift+P"};
         case "pause_search_shortcut": sessionStorage.setItem("shortcutPaused",String(args.paused));return;
         case "open_releases": sessionStorage.setItem("releasesOpened","yes");return;
@@ -160,4 +168,32 @@ test("distinguish a failed listing from an empty store and create its first entr
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await page.getByRole("button",{name:"닫기"}).click();
   await expect(page.getByRole("button",{name:"first"})).toBeVisible();
+});
+
+test("lock screen unlocks with the passphrase or Touch ID and returns on lock", async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "yes"); localStorage.setItem("fixture.locked", "yes"); } });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "저장소가 잠겨 있습니다" })).toBeVisible();
+  await expect(page.getByText("work/secret")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Touch ID" })).toHaveCount(0);
+  await page.getByLabel("age 비밀번호").fill("wrong");
+  await page.getByRole("button", { name: "잠금 해제" }).click();
+  await expect(page.getByRole("alert")).toContainText("비밀번호를 확인하세요");
+  await page.getByLabel("다음부터 Touch ID로 잠금 해제").check();
+  await page.getByLabel("age 비밀번호").fill("open sesame");
+  await page.getByRole("button", { name: "잠금 해제" }).click();
+  await expect(page.getByText("work/secret")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("fixture.remember"))).toBe("true");
+  // The desktop shell fires this event when the screen locks.
+  await page.evaluate(() => { localStorage.setItem("fixture.locked", "yes"); window.dispatchEvent(new Event("gopass-lock")); });
+  // Touch ID is remembered now, so the focused window asks for it without a click.
+  await expect(page.getByText("work/secret")).toBeVisible();
+  await page.getByRole("button", { name: "잠그기" }).click();
+  await expect(page.getByText("work/secret")).toBeVisible();
+  await page.getByText("설정", { exact: true }).click();
+  await expect(page.getByLabel("자동 잠금 시간(분)")).toHaveValue("60");
+  await page.getByLabel("자동 잠금 시간(분)").fill("15");
+  await page.getByRole("button", { name: "자동 잠금 저장" }).click();
+  await expect(page.getByRole("status")).toHaveText("저장했습니다.");
+  expect(await page.evaluate(() => localStorage.getItem("fixture.autoLock"))).toBe("900");
 });

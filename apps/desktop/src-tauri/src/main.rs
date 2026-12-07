@@ -9,7 +9,10 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(desktop::DesktopState::default())
-        .setup(desktop::setup)
+        .setup(|app| {
+            adapters::lock::watch(app.handle());
+            desktop::setup(app)
+        })
         .manage(catalog)
         .invoke_handler(tauri::generate_handler![
             adapters::commands::list_entries,
@@ -31,7 +34,13 @@ fn main() {
             desktop::set_search_shortcut,
             desktop::pause_search_shortcut,
             desktop::open_releases,
-            desktop::set_autostart
+            desktop::set_autostart,
+            adapters::lock::lock_state,
+            adapters::lock::unlock,
+            adapters::lock::lock_now,
+            adapters::lock::unlock_with_touch_id,
+            adapters::lock::auto_lock,
+            adapters::lock::set_auto_lock
         ])
         .run(tauri::generate_context!())
         .expect("failed to run gopass-desktop");

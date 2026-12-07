@@ -1,3 +1,4 @@
+import { LockGate } from "@/features/app-lock";
 import { QuickSearch } from "@/pages/quick-search";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +13,7 @@ const searchWindow = new URLSearchParams(location.search).get("view") === "searc
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      {searchWindow ? <QuickSearch /> : <App />}
+      <LockGate>{searchWindow ? <QuickSearch /> : <App />}</LockGate>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -21,6 +21,7 @@ export function DesktopSettings() {
   const [settings, setSettings] = useState<Settings>();
   const [shortcut,setShortcut] = useState("");
   const [length,setLength] = useState(String(passwordLength()));
+  const [minutes,setMinutes] = useState("");
   const [message,setMessage] = useState("");
   const shortcutInput = useRef<HTMLInputElement>(null);
   async function reload() {
@@ -28,6 +29,7 @@ export function DesktopSettings() {
     setSettings(result); setShortcut(result.shortcut);
   }
   useEffect(()=>{void reload().catch(e=>setMessage(String(e)));},[]);
+  useEffect(()=>{void invoke<number>("auto_lock").then(seconds=>setMinutes(String(Math.round(seconds/60)))).catch(()=>{});},[]);
   // The registered shortcut never reaches the page, so it is released while the field has focus.
   const pause = (paused:boolean) => invoke("pause_search_shortcut",{paused}).catch(e=>setMessage(String(e)));
   useEffect(()=>()=>{void invoke("pause_search_shortcut",{paused:false}).catch(()=>{});},[]);
@@ -58,6 +60,15 @@ export function DesktopSettings() {
           <button aria-label="단축키 저장" className={primary + " shrink-0"} disabled={!shortcut} onClick={()=>run(()=>invoke("set_search_shortcut",{value:shortcut}))}>저장</button>
         </div>
         {settings?.error && <p role="alert" className="text-sm text-destructive">단축키 등록 실패 · {settings.error}. 메뉴에서 빠른 검색을 열 수 있습니다.</p>}
+      </div>
+      <div className={card}>
+        <label htmlFor="auto-lock" className="text-sm font-medium">자동 잠금 시간(분)</label>
+        <div className="flex gap-2">
+          <Input id="auto-lock" type="number" min={0} max={1440} value={minutes} onChange={e=>setMinutes(e.target.value)} />
+          <button aria-label="자동 잠금 저장" className={primary + " shrink-0"} onClick={()=>{const n=Number(minutes);if(minutes===""||!Number.isInteger(n)||n<0||n>1440){setMessage("0~1440분을 입력하세요.");return;}
+            void run(()=>invoke("set_auto_lock",{seconds:n*60}));}}>저장</button>
+        </div>
+        <p className={hint}>잠금을 해제한 뒤 이 시간이 지나면 age 에이전트가 다시 잠깁니다. 0이면 시간으로는 잠그지 않습니다. 다음 잠금 해제부터 적용됩니다.</p>
       </div>
       {settings && <label className={card + " grid-cols-[auto_1fr] items-center"}><input type="checkbox" checked={settings.autostart===true} disabled={settings.autostart===null}
         onChange={e=>void run(()=>invoke("set_autostart",{enabled:e.target.checked}))} />로그인 시 자동 시작</label>}
