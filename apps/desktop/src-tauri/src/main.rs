@@ -10,8 +10,10 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(desktop::DesktopState::default())
         .setup(|app| {
+            // desktop::setup loads the saved gopass path, which the lock watcher needs.
+            desktop::setup(app)?;
             adapters::lock::watch(app.handle());
-            desktop::setup(app)
+            Ok(())
         })
         .manage(catalog)
         .invoke_handler(tauri::generate_handler![
@@ -35,6 +37,7 @@ fn main() {
             desktop::pause_search_shortcut,
             desktop::open_releases,
             desktop::set_autostart,
+            desktop::set_gopass_path,
             adapters::lock::lock_state,
             adapters::lock::unlock,
             adapters::lock::lock_now,

@@ -6,7 +6,7 @@ import { Input } from "@gopass/ui/components/input";
 import { passwordLength } from "@/shared/settings/passwordLength";
 import { card, hint, primary } from "@/shared/ui/styles";
 
-interface Settings { shortcut: string; error: string | null; autostart: boolean | null; version: string }
+interface Settings { shortcut: string; error: string | null; autostart: boolean | null; version: string; gopassPath: string; defaultGopassPath: string }
 
 /** Turns a key press into a Tauri accelerator such as "Command+Shift+P"; null when it cannot be one. */
 function accelerator(event: KeyboardEvent) {
@@ -22,11 +22,12 @@ export function DesktopSettings() {
   const [shortcut,setShortcut] = useState("");
   const [length,setLength] = useState(String(passwordLength()));
   const [minutes,setMinutes] = useState("");
+  const [gopassPath,setGopassPath] = useState("");
   const [message,setMessage] = useState("");
   const shortcutInput = useRef<HTMLInputElement>(null);
   async function reload() {
     const result = await invoke<Settings>("desktop_settings");
-    setSettings(result); setShortcut(result.shortcut);
+    setSettings(result); setShortcut(result.shortcut); setGopassPath(result.gopassPath);
   }
   useEffect(()=>{void reload().catch(e=>setMessage(String(e)));},[]);
   useEffect(()=>{void invoke<number>("auto_lock").then(seconds=>setMinutes(String(Math.round(seconds/60)))).catch(()=>{});},[]);
@@ -38,6 +39,14 @@ export function DesktopSettings() {
     catch(e){setMessage(String(e));}
   }
   return <div className="grid max-w-xl gap-4">
+      <div className={card}>
+        <label htmlFor="gopass-path" className="text-sm font-medium">gopass 실행 파일 경로</label>
+        <div className="flex gap-2">
+          <Input id="gopass-path" value={gopassPath} placeholder={settings?.defaultGopassPath} onChange={e=>setGopassPath(e.target.value)} />
+          <button aria-label="gopass 경로 저장" className={primary + " shrink-0"} onClick={()=>run(()=>invoke("set_gopass_path",{value:gopassPath}))}>저장</button>
+        </div>
+        <p className={hint}>비워 두고 저장하면 기본 위치({settings?.defaultGopassPath})를 씁니다. 터미널에서 <code>which gopass</code>로 확인할 수 있습니다.</p>
+      </div>
       <div className={card}>
         <label htmlFor="password-length" className="text-sm font-medium">생성할 비밀번호 길이</label>
         <div className="flex gap-2">

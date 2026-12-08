@@ -26,6 +26,34 @@ fn shortcut_file(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
+fn gopass_path_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|p| p.join("gopass-path.txt"))
+        .map_err(|e| e.to_string())
+}
+
+/// An empty value goes back to the default location.
+#[tauri::command]
+pub fn set_gopass_path(app: AppHandle, value: String) -> Result<(), String> {
+    let value = value.trim();
+    let file = gopass_path_file(&app)?;
+    if value.is_empty() {
+        if file.exists() {
+            fs::remove_file(&file).map_err(|e| e.to_string())?;
+        }
+    } else {
+        if !std::path::Path::new(value).is_file() {
+            return Err("gopass 실행 파일을 찾을 수 없습니다.".into());
+        }
+        fs::create_dir_all(file.parent().unwrap())
+            .and_then(|_| fs::write(&file, value))
+            .map_err(|e| e.to_string())?;
+    }
+    gopass_cli::set_binary(value);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn open_search(app: AppHandle) -> Result<(), String> {
     let existing = app.get_webview_window("search");
@@ -142,7 +170,7 @@ pub fn desktop_settings(app: AppHandle) -> Result<Value, String> {
     let state = app.state::<DesktopState>();
     let error = state.startup_error.lock().unwrap().clone();
     Ok(
-        json!({"shortcut":shortcut,"error":error,"autostart":app.autolaunch().is_enabled().ok(),"version":app.package_info().version.to_string()}),
+        json!({"shortcut":shortcut,"error":error,"gopassPath":gopass_cli::binary(),"defaultGopassPath":gopass_cli::default_binary(),"autostart":app.autolaunch().is_enabled().ok(),"version":app.package_info().version.to_string()}),
     )
 }
 
@@ -159,6 +187,12 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle();
+    if let Some(path) = gopass_path_file(handle)
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+    {
+        gopass_cli::set_binary(&path);
+    }
     let shortcut = shortcut_file(handle)
         .ok()
         .and_then(|p| fs::read_to_string(p).ok())

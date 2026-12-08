@@ -25,7 +25,8 @@ test.beforeEach(async ({context}) => {
         case "unlock_with_touch_id": localStorage.removeItem("fixture.locked");return;
         case "auto_lock": return Number(localStorage.getItem("fixture.autoLock") ?? 3600);
         case "set_auto_lock": localStorage.setItem("fixture.autoLock",String(args.seconds));return;
-        case "desktop_settings": return {version:"0.1.0",autostart:false,shortcut:"CommandOrControl+Shift+P"};
+        case "desktop_settings": return {version:"0.1.0",autostart:false,shortcut:"CommandOrControl+Shift+P",defaultGopassPath:"/opt/homebrew/bin/gopass",gopassPath:localStorage.getItem("fixture.gopassPath")||"/opt/homebrew/bin/gopass"};
+        case "set_gopass_path": localStorage.setItem("fixture.gopassPath",String(args.value));return;
         case "pause_search_shortcut": sessionStorage.setItem("shortcutPaused",String(args.paused));return;
         case "open_releases": sessionStorage.setItem("releasesOpened","yes");return;
         case "close_search": sessionStorage.setItem("closed","yes");return;
@@ -196,4 +197,8 @@ test("lock screen unlocks with the passphrase or Touch ID and returns on lock", 
   await page.getByRole("button", { name: "자동 잠금 저장" }).click();
   await expect(page.getByRole("status")).toHaveText("저장했습니다.");
   expect(await page.evaluate(() => localStorage.getItem("fixture.autoLock"))).toBe("900");
+  await expect(page.getByLabel("gopass 실행 파일 경로")).toHaveValue("/opt/homebrew/bin/gopass");
+  await page.getByLabel("gopass 실행 파일 경로").fill("/usr/local/bin/gopass");
+  await page.getByRole("button", { name: "gopass 경로 저장" }).click();
+  await expect(page.getByLabel("gopass 실행 파일 경로")).toHaveValue("/usr/local/bin/gopass");
 });

@@ -1,13 +1,59 @@
 use gopass_core::EntryCatalog;
-use std::{io, process::Command};
+use std::{
+    io,
+    path::Path,
+    process::Command,
+    sync::RwLock,
+};
 
 pub struct GopassCli;
+
+static BINARY: RwLock<String> = RwLock::new(String::new());
+
+/// Where the gopass binary usually lives; GUI apps on macOS do not inherit the shell PATH.
+pub fn default_binary() -> String {
+    ["/opt/homebrew/bin/gopass", "/usr/local/bin/gopass", "/usr/bin/gopass"]
+        .into_iter()
+        .find(|p| Path::new(p).is_file())
+        .unwrap_or("gopass")
+        .to_string()
+}
+
+/// The binary every command runs; an empty value means [`default_binary`].
+pub fn binary() -> String {
+    let path = BINARY.read().unwrap().clone();
+    if path.is_empty() {
+        default_binary()
+    } else {
+        path
+    }
+}
+
+pub fn set_binary(path: &str) {
+    *BINARY.write().unwrap() = path.trim().to_string();
+}
+
+fn gopass() -> Command {
+    let binary = binary();
+    let mut command = Command::new(&binary);
+    // gopass itself runs gpg, git and age plugins, which usually sit next to it.
+    if let Some(dir) = Path::new(&binary).parent().filter(|d| !d.as_os_str().is_empty()) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let joined = std::env::join_paths(
+            std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path)),
+        );
+        if let Ok(joined) = joined {
+            command.env("PATH", joined);
+        }
+    }
+    command
+}
 
 impl EntryCatalog for GopassCli {
     type Error = io::Error;
 
     fn list_paths(&self) -> io::Result<Vec<String>> {
-        let output = Command::new("gopass").args(["list", "--flat"]).output()?;
+        let output = gopass().args(["list", "--flat"]).output()?;
         if !output.status.success() {
             return Err(io::Error::other(format!(
                 "gopass 종료 상태: {}",
@@ -39,7 +85,7 @@ fn checked_path(path: &str) -> io::Result<&str> {
 }
 
 fn run(args: &[&str], input: Option<&str>) -> io::Result<String> {
-    let mut child = Command::new("gopass")
+    let mut child = gopass()
         .args(args)
         .stdin(if input.is_some() {
             Stdio::piped()
@@ -184,7 +230,7 @@ impl gopass_core::StoreAdmin for GopassCli {
         run(&["mounts", "remove", "--", checked_path(name)?], None).map(drop)
     }
     fn sync(&self) -> io::Result<()> {
-        let output = Command::new("gopass")
+        let output = gopass()
             .arg("sync")
             .stdin(Stdio::null())
             .output()?;
@@ -252,7 +298,7 @@ pub fn agent_locked() -> io::Result<Option<bool>> {
     if run(&["config", "age.agent-enabled"], None)?.trim() != "true" {
         return Ok(None);
     }
-    let status = Command::new("gopass")
+    let status = gopass()
         .args(["age", "agent", "status"])
         .stdin(Stdio::null())
         .output()?;
@@ -273,7 +319,7 @@ pub fn unlock_agent(passphrase: &str) -> io::Result<()> {
     if passphrase.is_empty() {
         return Err(io::Error::other("비밀번호를 입력하세요."));
     }
-    let status = Command::new("gopass")
+    let status = gopass()
         .args(["age", "agent", "unlock"])
         .env("GOPASS_AGE_PASSWORD", passphrase)
         .stdin(Stdio::null())
